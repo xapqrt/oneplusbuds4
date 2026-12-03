@@ -1,0 +1,170 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-main: #05070a;
+  --panel-bg: rgba(10, 13, 20, 0.9);
+  --panel-border: rgba(255, 255, 255, 0.09);
+  --accent-color: #ffffff;
+  --font-mono: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Monaco, Consolas, monospace;
+
+  /* OLED Surface Tokens */
+  --oled-pitch: #05070a;
+  --oled-surface: #0a0d14;
+  --oled-surface-subtle: #0e121b;
+
+  /* Brushed Titanium Borders */
+  --titanium-border-hairline: rgba(255, 255, 255, 0.06);
+  --titanium-border-base: rgba(255, 255, 255, 0.09);
+  --titanium-border-highlight: rgba(255, 255, 255, 0.14);
+
+  /* Micro-Specular Chamfers */
+  --chamfer-card: inset 0 1px 0 0 rgba(255, 255, 255, 0.12), inset 0 -1px 0 0 rgba(0, 0, 0, 0.5);
+  --chamfer-control: inset 0 1px 0 0 rgba(255, 255, 255, 0.16), inset 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+
+  /* Functional Semantic Accents (Strictly Muted) */
+  --functional-emerald: #10b981;
+  --functional-emerald-subtle: rgba(16, 185, 129, 0.10);
+  --functional-amber: #f59e0b;
+  --functional-amber-subtle: rgba(245, 158, 11, 0.10);
+  --functional-danger: #ef4444;
+  --functional-danger-subtle: rgba(239, 68, 68, 0.10);
+}
+
+.theme-graphite {
+  --bg-main: #05070a;
+  --panel-bg: rgba(10, 13, 20, 0.9);
+  --panel-border: rgba(255, 255, 255, 0.09);
+  --accent-color: #ffffff;
+}
+
+.theme-midnight {
+  --bg-main: #030508;
+  --panel-bg: rgba(8, 12, 20, 0.92);
+  --panel-border: rgba(255, 255, 255, 0.09);
+  --accent-color: #f8fafc;
+}
+
+.theme-emerald {
+  --bg-main: #030706;
+  --panel-bg: rgba(6, 16, 14, 0.92);
+  --panel-border: rgba(16, 185, 129, 0.15);
+  --accent-color: #10b981;
+}
+
+.theme-ember {
+  --bg-main: #080604;
+  --panel-bg: rgba(18, 12, 8, 0.92);
+  --panel-border: rgba(245, 158, 11, 0.15);
+  --accent-color: #f59e0b;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg-main);
+  color: #f8fafc;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.015em;
+  overflow-x: hidden;
+}
+
+/* Background Cyber Matrix Grid */
+.cyber-grid {
+  background-size: 40px 40px;
+  background-image: 
+    linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+}
+
+/* Luxury Glassmorphism Utilities */
+.glass-panel {
+  background: rgba(10, 13, 20, 0.82);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.glass-panel-glow {
+  background: rgba(10, 13, 20, 0.88);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: var(--chamfer-card), 0 12px 36px -8px rgba(0, 0, 0, 0.8);
+}
+
+/* Titanium Luxury & Chamfer Utilities */
+.titanium-card {
+  background: var(--oled-surface);
+  border: 1px solid var(--titanium-border-base);
+  box-shadow: var(--chamfer-card), 0 12px 36px -8px rgba(0, 0, 0, 0.8);
+  border-radius: 1.5rem;
+}
+
+.titanium-knurled {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 0);
+  background-size: 4px 4px;
+}
+
+.chamfer-card {
+  box-shadow: var(--chamfer-card);
+}
+
+.chamfer-control {
+  box-shadow: var(--chamfer-control);
+}
+
+/* Titanium Brushed Texture */
+.titanium-brushed {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.01) 50%, rgba(255, 255, 255, 0.04) 100%);
+}
+
+/* Custom Minimal Luxury Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* Shimmer & Scanline Animations */
+@keyframes specular-sheen {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
+}
+
+.animate-sheen {
+  animation: specular-sheen 3.5s ease-in-out infinite;
+}
+
+@keyframes scanline-pass {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(1000%); }
+}
+
+.animate-scanline {
+  animation: scanline-pass 8s linear infinite;
+}
+
+@keyframes pulse-ring {
+  0% { transform: scale(0.95); opacity: 0.8; }
+  50% { transform: scale(1.05); opacity: 1; }
+  100% { transform: scale(0.95); opacity: 0.8; }
+}
+
+.animate-pulse-ring {
+  animation: pulse-ring 2.5s ease-in-out infinite;
+}
