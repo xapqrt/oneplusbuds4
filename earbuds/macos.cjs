@@ -14,11 +14,27 @@ class MacOSController {
 
     this.daemonProcess = null;
     this.daemonReady = false;
+    this.daemonRespawnTimer = null;
     this.pendingCallbacks = [];
     this.initDaemon();
   }
 
+  flushPendingCallbacks(reason) {
+    while (this.pendingCallbacks.length > 0) {
+      const cb = this.pendingCallbacks.shift();
+      if (cb) {
+        try {
+          cb({ success: false, error: reason || 'daemon_switch exited' });
+        } catch (e) {}
+      }
+    }
+  }
+
   initDaemon() {
+    if (this.daemonRespawnTimer) {
+      clearTimeout(this.daemonRespawnTimer);
+      this.daemonRespawnTimer = null;
+    }
     const binPath = path.join(BIN_DIR, 'daemon_switch');
     try {
       this.daemonProcess = spawn(binPath, [], { stdio: ['pipe', 'pipe', 'pipe'] });
@@ -51,13 +67,19 @@ class MacOSController {
       this.daemonProcess.on('error', (err) => {
         console.warn('[Daemon Switch spawn error]:', err.message);
         this.daemonReady = false;
+        this.daemonProcess = null;
+        this.flushPendingCallbacks(err.message);
       });
 
-      this.daemonProcess.on('exit', () => {
+      this.daemonProcess.on('exit', (code) => {
         this.daemonReady = false;
+        this.daemonProcess = null;
+        this.flushPendingCallbacks(`daemon_switch exited (${code})`);
+        this.daemonRespawnTimer = setTimeout(() => this.initDaemon(), 1500);
       });
     } catch (e) {
       console.warn('Could not launch daemon_switch:', e.message);
+      this.flushPendingCallbacks(e.message);
     }
   }
 
@@ -173,13 +195,14 @@ class MacOSController {
 
   focusDecoyApp(appName = 'none') {
     if (!appName || appName === 'none') return Promise.resolve();
-    const script = `tell application "${appName}" to activate`;
+    const escaped = String(appName).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    const script = `tell application "${escaped}" to activate`;
     return this.runAppleScript(script);
   }
 
   async executeAction(actionType, actionConfig = {}) {
     const actionsTaken = [];
-    const dwell = actionConfig.slideDwellTimeMs || 20;
+    const dwell = actionConfig.slideDwellTimeMs ?? 20;
 
     switch (actionType) {
       case 'switch_right':
@@ -194,22 +217,24 @@ class MacOSController {
 
       case 'mute_toggle':
         if (this.isPanicking) {
-          const restoreVol = actionConfig.restoreVolumeLevel || 50;
+          const restoreVol = this.previousVolume ?? actionConfig.restoreVolumeLevel ?? 50;
           await this.unmute(restoreVol, actionConfig.muteMic || false);
           actionsTaken.push('unmuted');
         } else {
+          this.previousVolume = await this.getVolume();
           await this.mute(actionConfig.muteMode || 'zero', actionConfig.muteMic || false);
           actionsTaken.push('muted_' + (actionConfig.muteMode || 'zero'));
         }
         break;
 
       case 'mute_audio':
+        this.previousVolume = await this.getVolume();
         await this.mute(actionConfig.muteMode || 'zero', actionConfig.muteMic || false);
         actionsTaken.push('muted_' + (actionConfig.muteMode || 'zero'));
         break;
 
       case 'unmute_audio':
-        await this.unmute(actionConfig.restoreVolumeLevel || 50, actionConfig.muteMic || false);
+        await this.unmute(this.previousVolume ?? actionConfig.restoreVolumeLevel ?? 50, actionConfig.muteMic || false);
         actionsTaken.push('unmuted');
         break;
 
@@ -248,7 +273,7 @@ class MacOSController {
 
   async triggerPanic(config = {}) {
     const now = Date.now();
-    const debounce = config.debounceMs || 250;
+    const debounce = config.debounceMs ?? 250;
     if (now - this.lastTriggerTime < debounce) {
       return { status: 'debounced', isPanicking: this.isPanicking };
     }
@@ -266,7 +291,7 @@ class MacOSController {
       } else {
         // User turned off recovery/return! Keep continuing to move desktop on each tap!
         console.log('[GhostKey] Already in panic state and toggleMode is OFF -> Continuing space switch as requested!');
-        const dwell = config.slideDwellTimeMs || 20;
+        const dwell = config.slideDwellTimeMs ?? 20;
         const actionsTaken = [];
         if (config.switchDesktop !== false) {
           const dir = config.desktopDirection || 'right';
@@ -284,7 +309,12 @@ class MacOSController {
 
     this.isPanicking = true;
     const actionsTaken = [];
-    const dwell = config.slideDwellTimeMs || 20;
+    const dwell = config.slideDwellTimeMs ?? 20;
+
+    // Capture current volume before muting so restore() can return to it
+    if (config.muteAudio !== false) {
+      this.previousVolume = await this.getVolume();
+    }
 
     // 1. Move Desktop: ONLY if switchDesktop is enabled!
     let switchPromise = Promise.resolve({ effectiveDirection: 'none' });
@@ -345,7 +375,7 @@ class MacOSController {
       this.autoRevertTimer = null;
     }
     this.isPanicking = false;
-    const dwell = config.slideDwellTimeMs || 20;
+    const dwell = config.slideDwellTimeMs ?? 20;
 
     // 1. Switch back: ONLY if switchDesktop is enabled!
     let switchPromise = Promise.resolve();
@@ -356,7 +386,7 @@ class MacOSController {
 
     // 2. Unmute audio: ONLY if audio was muted!
     if (config.muteAudio !== false) {
-      const restoreVol = config.restoreVolumeLevel || 50;
+      const restoreVol = this.previousVolume ?? config.restoreVolumeLevel ?? 50;
       this.unmute(restoreVol, config.muteMic || false);
     }
 

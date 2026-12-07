@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { HoloCard, TactileSwitch, TactileButton, StatusLed, CyberBadge } from './UIElements';
 import { LiveWaveform } from './LiveWaveform';
-import { OnePlusAudiophileStudio } from './OnePlusAudiophileStudio';
+import { OnePlusAudiophileStudio, HardwareResponse } from './OnePlusAudiophileStudio';
 import { sound } from '../utils/audio';
 
 interface EarbudConfig {
@@ -64,18 +64,18 @@ interface EarbudConfig {
 }
 
 interface BtStats {
-  rate_kbps?: number;
-  rssi_dbm?: number;
-  retx_percent?: number;
-  packets?: number;
-  status?: string;
-  battery?: number;
-  deviceName?: string;
+  rate_kbps?: number | null;
+  rssi_dbm?: number | null;
+  retx_percent?: number | null;
+  packets?: number | null;
+  status?: string | null;
+  battery?: number | null;
+  deviceName?: string | null;
   connected?: boolean;
-  codec?: string;
-  snr_db?: number;
-  jitter_ms?: number;
-  timestamp?: string;
+  codec?: string | null;
+  snr_db?: number | null;
+  jitter_ms?: number | null;
+  timestamp?: string | null;
 }
 
 export const EarbudsTab: React.FC = () => {
@@ -84,19 +84,20 @@ export const EarbudsTab: React.FC = () => {
   const [logs, setLogs] = useState<Array<{ id: string; timestamp: string; source: string; message: string; details?: any }>>([]);
   const [networkIps, setNetworkIps] = useState<Array<{ interface: string; address: string }>>([]);
   const [copiedIp, setCopiedIp] = useState(false);
+  const [hardwareData, setHardwareData] = useState<HardwareResponse | null>(null);
 
   const [btStats, setBtStats] = useState<BtStats>({
-    rate_kbps: 224,
-    rssi_dbm: -47,
-    retx_percent: 8.3,
-    packets: 52,
-    status: 'STREAMING_ACTIVE',
-    battery: 60,
+    rate_kbps: null,
+    rssi_dbm: null,
+    retx_percent: null,
+    packets: null,
+    status: 'DISCONNECTED',
+    battery: null,
     deviceName: 'OnePlus Buds 4',
-    connected: true,
-    codec: 'AAC-LC',
-    snr_db: 53,
-    jitter_ms: 150
+    connected: false,
+    codec: null,
+    snr_db: null,
+    jitter_ms: null
   });
 
   const [config, setConfig] = useState<EarbudConfig>({
@@ -141,17 +142,37 @@ export const EarbudsTab: React.FC = () => {
         if (data.onePlusBuds) {
           setBtStats(prev => ({
             ...prev,
-            battery: data.onePlusBuds.battery,
-            deviceName: data.onePlusBuds.deviceName,
-            connected: data.onePlusBuds.connected,
-            rssi_dbm: data.onePlusBuds.rssi,
-            rate_kbps: data.onePlusBuds.bitrate,
-            codec: data.onePlusBuds.codec,
-            snr_db: data.onePlusBuds.snr,
-            jitter_ms: data.onePlusBuds.jitter,
-            retx_percent: data.onePlusBuds.retx
+            battery: data.onePlusBuds.battery ?? null,
+            deviceName: data.onePlusBuds.deviceName || 'OnePlus Buds 4',
+            connected: Boolean(data.onePlusBuds.connected),
+            rssi_dbm: data.onePlusBuds.rssi_dbm ?? data.onePlusBuds.rssi ?? null,
+            rate_kbps: data.onePlusBuds.rate_kbps ?? data.onePlusBuds.bitrate ?? null,
+            codec: data.onePlusBuds.codec ?? null,
+            snr_db: data.onePlusBuds.snr_db ?? data.onePlusBuds.snr ?? null,
+            jitter_ms: data.onePlusBuds.jitter_ms ?? data.onePlusBuds.jitter ?? null,
+            retx_percent: data.onePlusBuds.retx_percent ?? data.onePlusBuds.retx ?? null,
+            timestamp: data.onePlusBuds.timestamp ?? null
+          }));
+        } else {
+          setBtStats(prev => ({
+            ...prev,
+            connected: false,
+            battery: null,
+            rssi_dbm: null,
+            rate_kbps: null,
+            codec: null,
+            snr_db: null,
+            jitter_ms: null,
+            retx_percent: null
           }));
         }
+      })
+      .catch(() => {});
+
+    fetch('/api/earbuds/hardware')
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (data) setHardwareData(data);
       })
       .catch(() => {});
 
@@ -160,7 +181,7 @@ export const EarbudsTab: React.FC = () => {
 
     const connectWs = () => {
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const host = window.location.host || 'localhost:3334';
+      const host = window.location.host || 'localhost:3456';
       ws = new WebSocket(`${protocol}//${host}`);
 
       ws.onmessage = (event) => {
@@ -172,6 +193,7 @@ export const EarbudsTab: React.FC = () => {
             if (data.logs) setLogs(data.logs);
             if (data.ips) setNetworkIps(data.ips);
             if (data.btStats) setBtStats(prev => ({ ...prev, ...data.btStats }));
+            if (data.budsHardware) setHardwareData(data.budsHardware);
           } else if (data.type === 'panic_state') {
             setIsPanicking(data.isPanicking);
             sound.playClick();
@@ -179,6 +201,8 @@ export const EarbudsTab: React.FC = () => {
             setConfig(data.config);
           } else if (data.type === 'bt_stats') {
             setBtStats(prev => ({ ...prev, ...data.stats }));
+          } else if (data.type === 'buds_hardware') {
+            setHardwareData(data);
           } else if (data.type === 'log') {
             setLogs((prev) => [data.entry, ...prev.slice(0, 49)]);
           }
@@ -256,7 +280,7 @@ export const EarbudsTab: React.FC = () => {
   };
 
   const primaryIp = networkIps[0]?.address || window.location.hostname || 'localhost';
-  const remoteUrl = `http://${primaryIp}:3334`;
+  const remoteUrl = `http://${primaryIp}:3456`;
 
   const copyRemoteUrl = () => {
     navigator.clipboard.writeText(remoteUrl);
@@ -394,99 +418,122 @@ export const EarbudsTab: React.FC = () => {
           )}
 
           {/* OnePlus Buds 4 Live Battery & Audio Link Cockpit */}
-          <HoloCard className="p-8 sm:p-10 space-y-8 bg-gradient-to-b from-[#0f172a]/90 to-[#0b101d]/90 border border-white/10 rounded-3xl shadow-2xl relative overflow-hidden">
-            <div className="absolute top-0 right-1/4 w-80 h-80 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
-
+          <HoloCard className="p-8 sm:p-10 space-y-8 bg-[#0a0d14] border border-white/10 rounded-3xl relative overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-6">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.2)]">
+                <div className="w-12 h-12 rounded-2xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-slate-200">
                   <Headphones className="w-6 h-6" />
                 </div>
                 <div>
                   <div className="flex items-center gap-3">
                     <h3 className="text-xl font-bold tracking-tight text-white">
-                      {btStats.deviceName || 'OnePlus Buds 4'}
+                      {hardwareData?.hardware?.deviceName || btStats.deviceName || 'OnePlus Buds 4'}
                     </h3>
-                    <CyberBadge variant="cyan">LIVE CBPowerSource</CyberBadge>
+                    <CyberBadge variant="slate">BLE GATT + CoreAudio</CyberBadge>
                   </div>
                   <p className="text-xs text-slate-400 font-mono mt-0.5">
-                    Sub-20ms CoreAudio Link • Hardware Stem Gesture Engine • Real-time RF Metrics
+                    OnePlus Buds 4 (065414) • Hardware Stem Gesture Engine • Real-time RF Metrics
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-3">
-                <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-mono">
-                  <StatusLed color={btStats.connected !== false ? 'green' : 'red'} size="sm" />
-                  <span>{btStats.connected !== false ? 'CONNECTED & SYNCED' : 'DISCONNECTED'}</span>
+                <div className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl border text-xs font-mono ${
+                  (hardwareData?.connected ?? btStats.connected)
+                    ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
+                    : 'bg-white/[0.03] border-white/10 text-slate-400'
+                }`}>
+                  <StatusLed color={(hardwareData?.connected ?? btStats.connected) ? 'green' : 'red'} size="sm" />
+                  <span>{(hardwareData?.connected ?? btStats.connected) ? 'CONNECTED & SYNCED' : 'DISCONNECTED'}</span>
                 </div>
               </div>
             </div>
 
             {/* Main Battery + RF Telemetry Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch tabular-nums">
               
               {/* Left: Earbuds Battery Cockpit (6 cols) */}
-              <div className="lg:col-span-6 bg-[#0c111e]/90 rounded-2xl border border-white/[0.08] p-6 sm:p-8 flex flex-col justify-between space-y-6">
+              <div className="lg:col-span-6 bg-[#05070a] rounded-2xl border border-white/[0.08] p-6 sm:p-8 flex flex-col justify-between space-y-6">
                 <div>
                   <div className="flex items-center justify-between mb-4">
                     <span className="text-xs font-mono font-bold tracking-wider text-slate-300 uppercase flex items-center gap-2">
                       <Battery className="w-4 h-4 text-emerald-400" />
                       Earbuds Battery Level
                     </span>
-                    <span className="text-xs font-mono text-emerald-400">
-                      Discharging • Normal
+                    <span className="text-xs font-mono text-slate-400">
+                      {(hardwareData?.connected ?? btStats.connected) ? 'Live BLE Telemetry' : 'Disconnected'}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-6 my-2">
-                    <div className="relative w-24 h-24 rounded-full border-4 border-emerald-500/30 flex items-center justify-center bg-emerald-950/20 shadow-[0_0_20px_rgba(16,185,129,0.2)]">
+                    <div className="relative w-24 h-24 rounded-full border-4 border-white/15 flex items-center justify-center bg-white/[0.02]">
                       <div className="text-2xl font-black font-mono text-white">
-                        {btStats.battery || 60}%
+                        {(hardwareData?.connected ?? btStats.connected) && (hardwareData?.hardware?.left?.battery ?? btStats.battery) != null
+                          ? `${hardwareData?.hardware?.left?.battery ?? btStats.battery}%`
+                          : '—'}
                       </div>
                     </div>
                     <div className="space-y-1">
-                      <div className="text-sm font-bold text-white">OnePlus Active Battery</div>
+                      <div className="text-sm font-bold text-white">OnePlus Buds 4 Active Power</div>
                       <p className="text-xs text-slate-400 leading-relaxed font-mono">
-                        Captured live from macOS Bluetooth daemon CBPowerSource frame stream.
+                        Exact per-bud battery & wear status via OPOv1 BLE GATT (0x0106 / 0x0109).
                       </p>
                       <div className="text-[11px] font-mono text-emerald-400 flex items-center gap-1 mt-1">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> High-Resolution Readout
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        {(hardwareData?.connected ?? btStats.connected) ? 'Exact 1% Resolution' : 'Waiting for connection'}
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Left & Right Synchronized Status */}
+                {/* Left & Right Independent Status */}
                 <div className="grid grid-cols-2 gap-3 pt-4 border-t border-white/[0.06]">
-                  <div className="p-3.5 rounded-xl bg-white/[0.02] border border-white/[0.06] flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-xs font-mono">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                      <span className="text-slate-300 font-semibold">Left Earbud</span>
+                  <div className="p-3.5 rounded-xl bg-white/[0.02] border border-white/[0.06] space-y-1">
+                    <div className="flex items-center justify-between text-xs font-mono">
+                      <span className="text-slate-300 font-semibold flex items-center gap-1.5">
+                        {hardwareData?.hardware?.left?.charging && <BatteryCharging className="w-3.5 h-3.5 text-emerald-400" />}
+                        Left Bud
+                      </span>
+                      <span className="text-white font-bold">
+                        {hardwareData?.connected && hardwareData?.hardware?.left?.battery != null
+                          ? `${hardwareData.hardware.left.battery}%`
+                          : '—'}
+                      </span>
                     </div>
-                    <span className="text-white font-mono font-bold text-xs">{btStats.battery || 60}%</span>
+                    <div className="text-[10px] font-mono text-slate-400">
+                      Wear: {hardwareData?.connected && hardwareData?.hardware?.left?.wear ? hardwareData.hardware.left.wear : '—'}
+                    </div>
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-white/[0.02] border border-white/[0.06] flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-xs font-mono">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                      <span className="text-slate-300 font-semibold">Right Earbud</span>
+                  <div className="p-3.5 rounded-xl bg-white/[0.02] border border-white/[0.06] space-y-1">
+                    <div className="flex items-center justify-between text-xs font-mono">
+                      <span className="text-slate-300 font-semibold flex items-center gap-1.5">
+                        {hardwareData?.hardware?.right?.charging && <BatteryCharging className="w-3.5 h-3.5 text-emerald-400" />}
+                        Right Bud
+                      </span>
+                      <span className="text-white font-bold">
+                        {hardwareData?.connected && hardwareData?.hardware?.right?.battery != null
+                          ? `${hardwareData.hardware.right.battery}%`
+                          : '—'}
+                      </span>
                     </div>
-                    <span className="text-white font-mono font-bold text-xs">{btStats.battery || 60}%</span>
+                    <div className="text-[10px] font-mono text-slate-400">
+                      Wear: {hardwareData?.connected && hardwareData?.hardware?.right?.wear ? hardwareData.hardware.right.wear : '—'}
+                    </div>
                   </div>
                 </div>
               </div>
 
               {/* Right: Audio Link Quality (AuLQ) & Signal (6 cols) */}
-              <div className="lg:col-span-6 bg-[#0c111e]/90 rounded-2xl border border-white/[0.08] p-6 sm:p-8 flex flex-col justify-between space-y-6">
+              <div className="lg:col-span-6 bg-[#05070a] rounded-2xl border border-white/[0.08] p-6 sm:p-8 flex flex-col justify-between space-y-6">
                 <div>
                   <div className="flex items-center justify-between mb-4">
                     <span className="text-xs font-mono font-bold tracking-wider text-slate-300 uppercase flex items-center gap-2">
-                      <Wifi className="w-4 h-4 text-cyan-400" />
+                      <Wifi className="w-4 h-4 text-slate-300" />
                       Bluetooth 5.4 RF Link Quality (AuLQ)
                     </span>
-                    <span className="text-xs font-mono text-cyan-400 font-semibold">
-                      {btStats.rssi_dbm || -47} dBm (Optimal)
+                    <span className="text-xs font-mono text-slate-200 font-semibold">
+                      {btStats.connected && btStats.rssi_dbm != null ? `${btStats.rssi_dbm} dBm` : '—'}
                     </span>
                   </div>
 
@@ -495,48 +542,59 @@ export const EarbudsTab: React.FC = () => {
                     <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] space-y-1">
                       <div className="text-xs font-mono text-slate-400">Stream Bitrate</div>
                       <div className="text-lg font-bold font-mono text-white">
-                        {btStats.rate_kbps || 224} <span className="text-xs font-normal text-slate-400">Kbps</span>
+                        {btStats.connected && btStats.rate_kbps != null ? btStats.rate_kbps : '—'}{' '}
+                        <span className="text-xs font-normal text-slate-400">Kbps</span>
                       </div>
-                      <div className="text-[10px] text-cyan-400 font-mono">Codec: {btStats.codec || 'AAC-LC'}</div>
+                      <div className="text-[10px] text-slate-400 font-mono">
+                        Codec: {btStats.connected && btStats.codec ? btStats.codec : '—'}
+                      </div>
                     </div>
 
                     <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] space-y-1">
                       <div className="text-xs font-mono text-slate-400">Signal-to-Noise Ratio</div>
                       <div className="text-lg font-bold font-mono text-white">
-                        {btStats.snr_db || 53} <span className="text-xs font-normal text-slate-400">dB</span>
+                        {btStats.connected && btStats.snr_db != null ? btStats.snr_db : '—'}{' '}
+                        <span className="text-xs font-normal text-slate-400">dB</span>
                       </div>
-                      <div className="text-[10px] text-emerald-400 font-mono">Clean Airwaves</div>
+                      <div className="text-[10px] text-emerald-400 font-mono">
+                        {btStats.connected ? 'Active Link' : 'Disconnected'}
+                      </div>
                     </div>
 
                     <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] space-y-1">
                       <div className="text-xs font-mono text-slate-400">Retransmission Rate</div>
                       <div className="text-lg font-bold font-mono text-white">
-                        {btStats.retx_percent || 8.3}%
+                        {btStats.connected && btStats.retx_percent != null ? `${btStats.retx_percent}%` : '—'}
                       </div>
-                      <div className="text-[10px] text-slate-400 font-mono">Low Interference</div>
+                      <div className="text-[10px] text-slate-400 font-mono">Packet Retries</div>
                     </div>
 
                     <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] space-y-1">
                       <div className="text-xs font-mono text-slate-400">Jitter Buffer</div>
                       <div className="text-lg font-bold font-mono text-white">
-                        {btStats.jitter_ms || 150} <span className="text-xs font-normal text-slate-400">ms</span>
+                        {btStats.connected && btStats.jitter_ms != null ? btStats.jitter_ms : '—'}{' '}
+                        <span className="text-xs font-normal text-slate-400">ms</span>
                       </div>
-                      <div className="text-[10px] text-cyan-400 font-mono">Stable Playback</div>
+                      <div className="text-[10px] text-slate-400 font-mono">CoreAudio Stream</div>
                     </div>
                   </div>
                 </div>
 
                 <div className="pt-4 border-t border-white/[0.06] flex items-center justify-between text-xs text-slate-400 font-mono">
-                  <span>Transport: PCIe BCM_4388C2</span>
-                  <span className="text-slate-300">Last Synced: {btStats.timestamp || 'Live'}</span>
+                  <span>Transport: macOS CoreBluetooth / A2DP</span>
+                  <span className="text-slate-300">Last Synced: {btStats.timestamp || '—'}</span>
                 </div>
               </div>
 
             </div>
           </HoloCard>
 
-          {/* OnePlus Buds Nord 4 Acoustic Studio & 6-Band Equalizer */}
-          <OnePlusAudiophileStudio btStats={btStats} />
+          {/* OnePlus Buds 4 Control & Persistence Studio */}
+          <OnePlusAudiophileStudio
+            btStats={btStats}
+            hardwareData={hardwareData}
+            onHardwareUpdated={setHardwareData}
+          />
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <HoloCard className="p-6 space-y-3">
@@ -649,9 +707,13 @@ export const EarbudsTab: React.FC = () => {
         </div>
       )}
 
-      {/* DEDICATED NORD 4 AUDIOPHILE & EQUALIZER STUDIO SUBTAB */}
+      {/* DEDICATED BUDS 4 CONTROL & PERSISTENCE STUDIO SUBTAB */}
       {subTab === 'audiophile' && (
-        <OnePlusAudiophileStudio btStats={btStats} />
+        <OnePlusAudiophileStudio
+          btStats={btStats}
+          hardwareData={hardwareData}
+          onHardwareUpdated={setHardwareData}
+        />
       )}
 
       {/* DEDICATED NOTCH & BEZEL FLICK TAB */}

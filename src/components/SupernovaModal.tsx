@@ -95,7 +95,7 @@ export const SupernovaModal: React.FC<SupernovaModalProps> = ({
           </div>
 
           <p className="text-xs text-slate-400 leading-relaxed px-1">
-            *This control center (<code className="text-white">localhost:3334</code>), Finder, and critical macOS kernel daemons will stay active.*
+            *This control center (<code className="text-white">localhost:3456</code>), Finder, and critical macOS kernel daemons will stay active.*
           </p>
         </div>
 

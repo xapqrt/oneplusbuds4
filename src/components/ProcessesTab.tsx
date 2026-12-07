@@ -74,13 +74,13 @@ export const ProcessesTab: React.FC<ProcessesTabProps> = ({
   return (
     <div className="space-y-10 animate-in fade-in duration-200">
       {/* Mach Virtual Memory Compressor & Segment Analysis */}
-      <MemoryCompressorVisualizer stats={stats} />
+      <MemoryCompressorVisualizer ram={stats?.ram} triggerAction={triggerAction} loadingAction={null} />
 
       {/* 0. Top Process Memory Distribution Visualizer */}
       {stats?.processes && stats.processes.length > 0 && (
         <ProcessMemoryRing
           processes={stats.processes}
-          onTerminate={(pid, name) => handleKillProcess(pid, name)}
+          onTerminate={(pid, name) => handleKillProcess(pid, name, 'TERM')}
           onSelectProcess={(name) => setProcSearch(name)}
         />
       )}

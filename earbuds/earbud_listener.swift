@@ -42,7 +42,7 @@ class EarbudMonitor {
     static let shared = EarbudMonitor()
     var lastTriggerTime: TimeInterval = 0
     let debounceInterval: TimeInterval = 0.6
-    let panicURL = URL(string: "http://localhost:5050/api/panic")!
+    let panicURL = URL(string: "http://localhost:3456/api/earbuds/panic")!
 
     var lastPlayingState: Bool? = nil
 

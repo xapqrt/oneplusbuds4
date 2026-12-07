@@ -14,9 +14,28 @@ class BluetoothSniffer {
     // Double tap state
     this.tapCount = 0;
     this.tapTimer = null;
+    this.inactivityTimer = null;
+    this.restartTimer = null;
+    this.stopped = false;
+    this.latestBattery = null;
+    this.deviceName = null;
   }
 
   start() {
+    this.stopped = false;
+    if (this.inactivityTimer) {
+      clearInterval(this.inactivityTimer);
+      this.inactivityTimer = null;
+    }
+    if (this.restartTimer) {
+      clearTimeout(this.restartTimer);
+      this.restartTimer = null;
+    }
+    if (this.process) {
+      try { this.process.kill(); } catch (e) {}
+      this.process = null;
+    }
+
     console.log('[Bluetooth Sniffer] Initializing live packet stream from bluetoothd...');
 
     // Fetch initial battery reading from recent logs
@@ -71,15 +90,18 @@ class BluetoothSniffer {
 
     this.process.on('exit', (code) => {
       console.log('[Bluetooth Sniffer] bluetoothd stream exited with code', code);
-      setTimeout(() => this.start(), 2000);
+      this.process = null;
+      if (!this.stopped) {
+        this.restartTimer = setTimeout(() => this.start(), 2000);
+      }
     });
 
     // Inactivity check: ONLY runs if user explicitly turned on enableInEarRemoval
-    setInterval(() => {
+    this.inactivityTimer = setInterval(() => {
       const cfg = this.getConfig();
       if (!cfg.enableInEarRemoval) return;
 
-      const timeout = cfg.streamInactivityTimeoutMs || 1000;
+      const timeout = cfg.streamInactivityTimeoutMs ?? 1000;
       const timeSinceLastPacket = Date.now() - this.lastA2DPTime;
 
       if (this.isPlaying && timeSinceLastPacket > timeout && !macos.isPanicking) {
@@ -116,10 +138,20 @@ class BluetoothSniffer {
     if (text.includes('Device Disconnected') || (text.includes('CBPowerSource') && text.includes('Present no'))) {
       const nameMatch = text.match(/Nm\s*'([^']+)'/i);
       const dev = nameMatch ? nameMatch[1] : (this.deviceName || 'OnePlus Buds');
+      this.latestBattery = null;
+      this.isPlaying = false;
       this.onEvent(`${dev} Disconnected`, 'warning');
       this.onTelemetry({
         connected: false,
+        battery: null,
+        rssi_dbm: null,
+        rate_kbps: null,
+        snr_db: null,
+        jitter_ms: null,
+        retx_percent: null,
+        codec: null,
         deviceName: dev,
+        status: 'DISCONNECTED',
         timestamp: new Date().toLocaleTimeString()
       });
     }
@@ -139,14 +171,15 @@ class BluetoothSniffer {
 
       this.onTelemetry({
         deviceName: this.deviceName || 'OnePlus Buds 4',
-        rssi_dbm: rssiMatch ? parseInt(rssiMatch[1], 10) : -48,
-        rate_kbps: rateMatch ? parseInt(rateMatch[1], 10) : 224,
-        codec: codecMatch ? codecMatch[1].trim() : 'AAC-LC',
-        retx_percent: retxMatch ? parseFloat(retxMatch[1]) : 0,
-        jitter_ms: jtMatch ? parseInt(jtMatch[1], 10) : 150,
-        snr_db: snrMatch ? parseInt(snrMatch[1], 10) : 53,
+        rssi_dbm: rssiMatch ? parseInt(rssiMatch[1], 10) : null,
+        rate_kbps: rateMatch ? parseInt(rateMatch[1], 10) : null,
+        codec: codecMatch ? codecMatch[1].trim() : null,
+        retx_percent: retxMatch ? parseFloat(retxMatch[1]) : null,
+        jitter_ms: jtMatch ? parseInt(jtMatch[1], 10) : null,
+        snr_db: snrMatch ? parseInt(snrMatch[1], 10) : null,
         connected: true,
-        battery: this.latestBattery || 60,
+        battery: this.latestBattery ?? null,
+        status: 'CONNECTED',
         timestamp: new Date().toLocaleTimeString()
       });
       return;
@@ -166,11 +199,11 @@ class BluetoothSniffer {
 
       const stats = {
         timestamp: new Date().toLocaleTimeString(),
-        rate_kbps: rateMatch ? parseInt(rateMatch[1], 10) : 224,
-        rssi_dbm: rssiMatch ? parseInt(rssiMatch[1], 10) : -50,
-        retx_percent: retxMatch ? parseFloat(retxMatch[1]) : 0,
-        packets: pktsMatch ? parseInt(pktsMatch[1], 10) : 48,
-        battery: this.latestBattery || 60,
+        rate_kbps: rateMatch ? parseInt(rateMatch[1], 10) : null,
+        rssi_dbm: rssiMatch ? parseInt(rssiMatch[1], 10) : null,
+        retx_percent: retxMatch ? parseFloat(retxMatch[1]) : null,
+        packets: pktsMatch ? parseInt(pktsMatch[1], 10) : null,
+        battery: this.latestBattery ?? null,
         deviceName: this.deviceName || 'OnePlus Buds 4',
         connected: true,
         status: 'STREAMING_ACTIVE'
@@ -313,6 +346,19 @@ class BluetoothSniffer {
   }
 
   stop() {
+    this.stopped = true;
+    if (this.inactivityTimer) {
+      clearInterval(this.inactivityTimer);
+      this.inactivityTimer = null;
+    }
+    if (this.restartTimer) {
+      clearTimeout(this.restartTimer);
+      this.restartTimer = null;
+    }
+    if (this.tapTimer) {
+      clearTimeout(this.tapTimer);
+      this.tapTimer = null;
+    }
     if (this.process) {
       this.process.kill();
       this.process = null;

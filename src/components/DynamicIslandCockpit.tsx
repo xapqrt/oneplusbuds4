@@ -21,7 +21,8 @@ export const DynamicIslandCockpit: React.FC<DynamicIslandProps> = ({
   const [isExpanded, setIsExpanded] = useState(false);
 
   const m4 = stats?.m4Telemetry || { watts: '3.8', tempC: '30.6', chipBrand: 'Apple M4' };
-  const buds = stats?.onePlusBuds || { deviceName: 'OnePlus Buds 4', battery: 60, connected: true, rssi: -47 };
+  const buds = stats?.onePlusBuds || null;
+  const budsConnected = Boolean(buds && buds.connected !== false);
   const micMuted = !!stats?.micMuted;
 
   const handleToggleExpand = () => {
@@ -34,8 +35,8 @@ export const DynamicIslandCockpit: React.FC<DynamicIslandProps> = ({
       <div
         className={`rounded-3xl border transition-all duration-300 backdrop-blur-3xl shadow-2xl relative overflow-hidden ${
           isExpanded
-            ? 'bg-[#090e1c]/95 border-cyan-500/30 shadow-[0_0_40px_rgba(6,182,212,0.15)] p-6 sm:p-8 space-y-6'
-            : 'bg-[#090d18]/90 border-white/10 hover:border-white/20 p-3 sm:px-6 sm:py-3.5 shadow-black/80'
+            ? 'bg-[#0a0d14]/95 border-white/20 p-6 sm:p-8 space-y-6'
+            : 'bg-[#05070a]/90 border-white/10 hover:border-white/20 p-3 sm:px-6 sm:py-3.5 shadow-black/80'
         }`}
       >
         {/* Specular sheen highlight */}
@@ -75,10 +76,18 @@ export const DynamicIslandCockpit: React.FC<DynamicIslandProps> = ({
             </div>
 
             {/* OnePlus Earbuds glance */}
-            <div className="flex items-center gap-2 px-3 py-1 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-300">
+            <div className={`flex items-center gap-2 px-3 py-1 rounded-xl border tabular-nums ${
+              budsConnected
+                ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300'
+                : 'bg-white/[0.03] border-white/10 text-slate-400'
+            }`}>
               <Headphones className="w-3.5 h-3.5" />
-              <span className="font-semibold">{buds.battery || 60}%</span>
-              <span className="text-[10px] text-slate-400 hidden sm:inline">({buds.deviceName?.split(' ')[0] || 'Buds'})</span>
+              <span className="font-semibold">
+                {budsConnected && buds?.battery != null ? `${buds.battery}%` : '—'}
+              </span>
+              <span className="text-[10px] text-slate-400 hidden sm:inline">
+                ({budsConnected ? (buds?.deviceName || 'Buds 4') : 'Disconnected'})
+              </span>
             </div>
 
             {/* Mic Lockdown glance */}
@@ -146,24 +155,29 @@ export const DynamicIslandCockpit: React.FC<DynamicIslandProps> = ({
             </div>
 
             {/* Column 2: OnePlus Buds 4 Telemetry */}
-            <div className="space-y-3 p-4 rounded-2xl bg-white/[0.02] border border-white/[0.04]">
+            <div className="space-y-3 p-4 rounded-2xl bg-white/[0.02] border border-white/[0.04] tabular-nums">
               <div className="flex justify-between items-center text-xs font-mono text-slate-400">
                 <span className="text-emerald-400 font-bold flex items-center gap-1.5">
                   <Headphones className="w-3.5 h-3.5" /> OnePlus RF Link
                 </span>
-                <span>{buds.rssi || -47} dBm</span>
+                <span>{budsConnected && buds?.rssi_dbm != null ? `${buds.rssi_dbm} dBm` : '—'}</span>
               </div>
               <div className="text-2xl font-black font-mono text-white">
-                {buds.battery || 60}% <span className="text-xs font-normal text-slate-400">Battery Level</span>
+                {budsConnected && buds?.battery != null ? `${buds.battery}%` : '—'}{' '}
+                <span className="text-xs font-normal text-slate-400">
+                  {budsConnected ? 'Battery Level' : 'Disconnected'}
+                </span>
               </div>
               <div className="text-[11px] font-mono text-slate-400 space-y-1">
                 <div className="flex justify-between">
                   <span>Audio Codec:</span>
-                  <span className="text-white">{buds.codec || 'AAC-LC'}</span>
+                  <span className="text-white">{budsConnected && buds?.codec ? buds.codec : '—'}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Bitrate:</span>
-                  <span className="text-cyan-400">{buds.bitrate || 224} Kbps</span>
+                  <span className="text-slate-200">
+                    {budsConnected && buds?.rate_kbps != null ? `${buds.rate_kbps} Kbps` : '—'}
+                  </span>
                 </div>
               </div>
             </div>

@@ -6,8 +6,6 @@ import AppKit
 // Zero Audio Tampering | 0.0% CPU (Interrupt-driven CGEventTap) | Passive Event Loop
 
 class NotchSentry {
-    private var screenWidth: CGFloat = 1710.0
-    private var screenHeight: CGFloat = 1112.0
     private var lastY: CGFloat = 500.0
     private var lastTime: TimeInterval = 0
     private var cooldown: TimeInterval = 0.8
@@ -16,11 +14,22 @@ class NotchSentry {
     private var triggerMode: String = "notch" // "notch" (center notch only) or "edge" (entire top bar)
     
     init() {
-        if let frame = NSScreen.main?.frame {
-            self.screenWidth = frame.width
-            self.screenHeight = frame.height
-        }
         self.lastTime = Date().timeIntervalSince1970
+    }
+
+    private func activeDisplayBounds(for point: CGPoint) -> CGRect {
+        var displayID: CGDirectDisplayID = 0
+        var count: UInt32 = 0
+        if CGGetDisplaysWithPoint(point, 1, &displayID, &count) == .success, count > 0 {
+            return CGDisplayBounds(displayID)
+        }
+        // Fallback to primary display bounds in Quartz coordinates, or NSScreen.main
+        let mainID = CGMainDisplayID()
+        let mainBounds = CGDisplayBounds(mainID)
+        if mainBounds.width > 0 && mainBounds.height > 0 {
+            return mainBounds
+        }
+        return NSScreen.main?.frame ?? CGRect(x: 0, y: 0, width: 1710, height: 1112)
     }
     
     func setMode(_ mode: String) {
@@ -40,7 +49,7 @@ class NotchSentry {
         let dt = now - self.lastTime
         
         // Calculate upward velocity: dy = (lastY - loc.y) / dt
-        // In macOS CG coordinates, y = 0 is top of screen
+        // In macOS CG coordinates, y = 0 is top of primary screen
         var upwardVelocity: CGFloat = 0.0
         if dt > 0 && dt < 0.25 {
             let dy = self.lastY - loc.y // positive when moving upwards
@@ -51,21 +60,23 @@ class NotchSentry {
         
         self.lastY = loc.y
         self.lastTime = now
+
+        let bounds = activeDisplayBounds(for: loc)
         
-        // Top boundary reached (within top 4 pixels of display)
-        if loc.y <= 4.0 {
+        // Top boundary reached (within top 4 pixels of active display)
+        if loc.y <= bounds.minY + 4.0 {
             if now - self.lastTriggerTime < self.cooldown {
                 return
             }
             
             // Check notch X bounds: center 260 points (default MacBook notch)
             let notchWidth: CGFloat = 260.0
-            let notchLeft = (self.screenWidth - notchWidth) / 2.0
+            let notchLeft = bounds.minX + (bounds.width - notchWidth) / 2.0
             let notchRight = notchLeft + notchWidth
             let inNotch = (loc.x >= notchLeft && loc.x <= notchRight)
             
             let qualifiesByZone = (self.triggerMode == "edge") || inNotch
-            let qualifiesByVelocity = upwardVelocity >= self.minVelocity || upwardVelocity == 0.0
+            let qualifiesByVelocity = upwardVelocity >= self.minVelocity
             
             if qualifiesByZone && qualifiesByVelocity {
                 self.lastTriggerTime = now

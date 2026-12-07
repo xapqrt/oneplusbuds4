@@ -127,7 +127,7 @@ export const DevGhostHunter: React.FC<DevGhostHunterProps> = ({ stats, triggerAc
           <div className="flex items-center gap-3">
             <input
               type="text"
-              placeholder="Filter by port or process (e.g. 3334, node)..."
+              placeholder="Filter by port or process (e.g. 3456, node)..."
               value={filterQuery}
               onChange={(e) => setFilterQuery(e.target.value)}
               className="px-4 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400/50 w-72"
@@ -158,8 +158,8 @@ export const DevGhostHunter: React.FC<DevGhostHunterProps> = ({ stats, triggerAc
                   </tr>
                 ) : (
                   filteredPorts.map((portInfo) => {
-                    const isGuardian = portInfo.isCurrentServer || portInfo.port === 3334;
-                    const isCommonDev = [3000, 3334, 5000, 5173, 8000, 8080, 9222, 5432, 6379].includes(portInfo.port);
+                    const isGuardian = portInfo.isCurrentServer || portInfo.port === 3456;
+                    const isCommonDev = [3000, 3456, 5000, 5173, 8000, 8080, 9222, 5432, 6379].includes(portInfo.port);
                     const actionKey = `kill-port${portInfo.port}`;
 
                     return (

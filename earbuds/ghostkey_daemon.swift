@@ -168,7 +168,7 @@ class GhostKeyController {
     }
 
     func notifyServer(source: String, status: String) {
-        guard let url = URL(string: "http://localhost:5050/api/panic") else { return }
+        guard let url = URL(string: "http://localhost:3456/api/earbuds/panic") else { return }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")

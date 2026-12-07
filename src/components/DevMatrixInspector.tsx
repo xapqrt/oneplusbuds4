@@ -90,7 +90,7 @@ export const DevMatrixInspector: React.FC<DevMatrixProps> = ({ stats, triggerAct
 
         ctx.beginPath();
         ctx.arc(x, y, isSelected ? 8 : 5, 0, Math.PI * 2);
-        ctx.fillStyle = portInfo.port === 3334 ? '#10b981' : (isSelected ? '#38bdf8' : '#818cf8');
+        ctx.fillStyle = portInfo.port === 3456 ? '#10b981' : (isSelected ? '#38bdf8' : '#818cf8');
         if (isSelected) {
           ctx.shadowColor = '#38bdf8';
           ctx.shadowBlur = 10;
@@ -217,7 +217,7 @@ export const DevMatrixInspector: React.FC<DevMatrixProps> = ({ stats, triggerAct
             />
 
             <div className="w-full flex justify-between text-[11px] font-mono text-slate-400 pt-3 border-t border-white/[0.06]">
-              <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-400" /> Guardian Core (:3334)</span>
+              <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-400" /> Guardian Core (:3456)</span>
               <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-indigo-400" /> Listening Dev Socket</span>
               <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-cyan-400" /> Apple M4 Silicon Core</span>
             </div>
@@ -258,7 +258,7 @@ export const DevMatrixInspector: React.FC<DevMatrixProps> = ({ stats, triggerAct
                   </div>
 
                   <div className="pt-3">
-                    {selectedPort.port === 3334 ? (
+                    {selectedPort.port === 3456 ? (
                       <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs text-center font-semibold">
                         ✓ Protected: Mac Guardian Dashboard Core
                       </div>

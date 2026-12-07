@@ -1,0 +1,84 @@
+{
+  "deviceName": "OnePlus Buds 4",
+  "modelId": "065414",
+  "autoEnforceOnConnect": true,
+  "lockedSettings": {
+    "anc": true,
+    "eq": true,
+    "customEq": true,
+    "bassWave": true,
+    "wearDetection": true,
+    "gameMode": true,
+    "multipoint": true,
+    "highToneQuality": false,
+    "spatialAudio": true,
+    "autoVolume": true,
+    "autoOTA": false,
+    "promptVolume": true,
+    "gestures": true
+  },
+  "ancMode": "off",
+  "eqPreset": "balanced",
+  "customEq": {
+    "eqId": 4,
+    "name": "Custom",
+    "bands": [
+      {
+        "freq": 250,
+        "gain": 0
+      },
+      {
+        "freq": 1000,
+        "gain": 0
+      },
+      {
+        "freq": 2000,
+        "gain": 0
+      },
+      {
+        "freq": 4000,
+        "gain": 0
+      },
+      {
+        "freq": 8000,
+        "gain": 0
+      },
+      {
+        "freq": 16000,
+        "gain": 0
+      }
+    ]
+  },
+  "bassWave": 0,
+  "switches": {
+    "wearDetection": false,
+    "gameMode": false,
+    "multipoint": true,
+    "highToneQuality": false,
+    "spatialAudio": false,
+    "autoVolume": false,
+    "bassWave": true,
+    "autoOTA": false
+  },
+  "promptVolume": 1,
+  "gestures": {
+    "left": {
+      "singleTap": "none",
+      "doubleTap": "next",
+      "tripleTap": "previous",
+      "longPress": "anc_cycle",
+      "slide": "volume",
+      "callDoubleTap": "answer_hangup",
+      "callLongPress": "reject"
+    },
+    "right": {
+      "singleTap": "play_pause",
+      "doubleTap": "next",
+      "tripleTap": "previous",
+      "longPress": "anc_cycle",
+      "slide": "volume",
+      "callDoubleTap": "answer_hangup",
+      "callLongPress": "reject"
+    }
+  }
+}

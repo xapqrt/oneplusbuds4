@@ -1,12 +1,12 @@
 /**
  * Mac Guardian Pro — Telemetry Client Helper
- * Provides verified HTTP and WebSocket clients against server.js (default port 3334).
+ * Provides verified HTTP and WebSocket clients against server.js (default port 3456).
  */
 
 import http from 'node:http';
 import WebSocket from 'ws';
 
-export const SERVER_PORT = process.env.MAC_GUARDIAN_PORT || 3334;
+export const SERVER_PORT = process.env.MAC_GUARDIAN_PORT || 3456;
 export const BASE_URL = `http://localhost:${SERVER_PORT}`;
 export const WS_URL = `ws://localhost:${SERVER_PORT}`;
 
